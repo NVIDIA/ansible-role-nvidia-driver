@@ -44,6 +44,45 @@
   environment: "{{proxy_env if proxy_env is defined else {}}}"
   when: nvidia_driver_add_repos | bool
 
+#It's required to be enable PowerTools repo on some EL8 distributions (AlmaLinux, Rocky Linux and CentOS) to download nvidia-driver's dependences
+
+- name: check community.general version required by dnf_config_manager
+  ansible.builtin.assert:
+    that:
+      - lookup('community.general.collection_version', 'community.general') is version('8.2.0', '>=')
+    fail_msg: >-
+      community.general >= 8.2.0 is required to use
+      community.general.dnf_config_manager
+    quiet: true
+  delegate_to: localhost
+  run_once: true
+  environment: "{{proxy_env if proxy_env is defined else {}}}"
+  when:
+    - nvidia_driver_add_repos | bool
+    - ansible_facts['distribution_major_version'] | int == 8
+    - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'CentOS']
+
+- name: install dnf-plugins-core package required by dnf_config_manager module
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+  become: true
+  environment: "{{proxy_env if proxy_env is defined else {}}}"
+  when:
+    - nvidia_driver_add_repos | bool
+    - ansible_facts['distribution_major_version'] | int == 8
+    - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'CentOS']
+
+- name: ensure PowerTools repository is enabled
+  community.general.dnf_config_manager:
+    name: powertools
+    state: enabled
+  environment: "{{proxy_env if proxy_env is defined else {}}}"
+  when:
+    - nvidia_driver_add_repos | bool
+    - ansible_facts['distribution_major_version'] | int == 8 
+    - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'CentOS']
+
 - name: install dependencies
   yum:
     name: dkms
