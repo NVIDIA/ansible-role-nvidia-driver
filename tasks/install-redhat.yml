@@ -58,7 +58,8 @@
   run_once: true
   environment: "{{proxy_env if proxy_env is defined else {}}}"
   when:
-    - ansible_facts['distribution_major_version'] | int == 8 and nvidia_driver_add_repos | bool
+    - nvidia_driver_add_repos | bool
+    - ansible_facts['distribution_major_version'] | int == 8
     - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'CentOS']
 
 - name: Ensure PowerTools repository is enabled
@@ -67,7 +68,8 @@
     state: enabled
   environment: "{{proxy_env if proxy_env is defined else {}}}"
   when:
-    - ansible_facts['distribution_major_version'] | int == 8 and nvidia_driver_add_repos | bool
+    - nvidia_driver_add_repos | bool
+    - ansible_facts['distribution_major_version'] | int == 8 
     - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'CentOS']
 
 - name: install dependencies
