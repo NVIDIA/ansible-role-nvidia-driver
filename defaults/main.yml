@@ -50,6 +50,27 @@ nvidia_driver_ubuntu_cuda_package: "cuda-drivers-{{ nvidia_driver_ubuntu_branch 
 
 
 ##############################################################################
+# Debian                                                                     #
+##############################################################################
+
+# Driver branch on Debian. Debian 13 has no 580 packages: set
+# nvidia_driver_debian_branch to a newer branch there. The role fails early if the
+# branch is not published for the release.
+nvidia_driver_debian_branch: "{{ nvidia_driver_branch }}"
+
+# Install the open kernel modules. GPUs older than Turing, such as V100, do not support
+# them: set this to false to install the proprietary ones.
+nvidia_driver_debian_open_kernel_modules: true
+
+# Install the running kernel's headers, which DKMS builds the module against
+nvidia_driver_debian_install_kernel_headers: true
+
+nvidia_driver_debian_cuda_repo_baseurl: "https://developer.download.nvidia.com/compute/cuda/repos/{{ _debian_repo_dir }}"
+nvidia_driver_debian_cuda_keyring_package: "cuda-keyring_1.1-1_all.deb"
+nvidia_driver_debian_cuda_keyring_url: "{{ nvidia_driver_debian_cuda_repo_baseurl }}/{{ nvidia_driver_debian_cuda_keyring_package }}"
+
+
+##############################################################################
 # SUSE                                                                       #
 ##############################################################################
 

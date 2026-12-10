@@ -1,4 +1,9 @@
 _ubuntu_repo_dir: "{{ ansible_facts['distribution'] | lower }}{{ ansible_facts['distribution_version'] | replace('.', '') }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
+_debian_repo_dir: "debian{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
+_debian_supported_versions: ['12', '13']
+_debian_packages:
+  - nvidia-driver-cuda
+  - "{{ nvidia_driver_debian_open_kernel_modules | bool | ternary('nvidia-kernel-open-dkms', 'nvidia-kernel-dkms') }}"
 _rhel_repo_dir: "rhel{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
 _suse_repo_dir: "suse{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
 _suse_cuda_repo_gpgkey_fingerprint: "CF65941A859D4B4E6870F188736A284B3A8B5622"

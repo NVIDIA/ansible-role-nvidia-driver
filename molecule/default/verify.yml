@@ -52,6 +52,39 @@
         kmp: nvidia-open-driver-G07-signed-cuda-kmp-default
       when: ansible_os_family == "Suse"
 
+    - name: Check NVIDIA CUDA APT repo and branch pin are configured on Debian
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "/etc/apt/sources.list.d/cuda-debian{{ ansible_distribution_major_version }}-{{ ansible_architecture | replace('aarch64', 'sbsa') }}.list"
+        - /etc/apt/preferences.d/nvidia-driver-pin
+      register: debian_apt_files
+      when: ansible_distribution == "Debian"
+
+    - name: Assert NVIDIA CUDA APT repo and branch pin exist on Debian
+      ansible.builtin.assert:
+        that:
+          - debian_apt_files.results | map(attribute='stat.exists') | min
+      when: ansible_distribution == "Debian"
+
+    - name: Read installed packages on Debian
+      ansible.builtin.package_facts:
+        manager: apt
+      when: ansible_distribution == "Debian"
+
+    - name: Assert the driver is installed from the requested branch on Debian
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.packages['nvidia-driver-cuda'][0].version.split('.')[0] == branch
+          - ansible_facts.packages[kernel_module][0].version.split('.')[0] == branch
+          - "'nvidia-driver' not in ansible_facts.packages"
+      vars:
+        branch: "{{ nvidia_driver_debian_branch | default(role_defaults.nvidia_driver_branch) | string }}"
+        kernel_module: >-
+          {{ (nvidia_driver_debian_open_kernel_modules | default(true) | bool)
+          | ternary('nvidia-kernel-open-dkms', 'nvidia-kernel-dkms') }}
+      when: ansible_distribution == "Debian"
+
     - name: Verify nouveau is blacklisted where the role manages it
       ansible.builtin.command:
         cmd: grep -qxF "blacklist nouveau" /etc/modprobe.d/blacklist-ansible.conf
@@ -59,14 +92,14 @@
       changed_when: false
       failed_when: false
       when:
-        - ansible_os_family in ["RedHat", "Suse"] or (ansible_distribution == "Ubuntu" and nvidia_driver_ubuntu_install_from_cuda_repo | default(false) | bool)
+        - ansible_os_family in ["RedHat", "Suse"] or (ansible_distribution == "Ubuntu" and nvidia_driver_ubuntu_install_from_cuda_repo | default(false) | bool) or ansible_distribution == "Debian"
 
     - name: Assert nouveau is blacklisted where the role manages it
       ansible.builtin.assert:
         that:
           - nouveau_blacklist.rc == 0
       when:
-        - ansible_os_family in ["RedHat", "Suse"] or (ansible_distribution == "Ubuntu" and nvidia_driver_ubuntu_install_from_cuda_repo | default(false) | bool)
+        - ansible_os_family in ["RedHat", "Suse"] or (ansible_distribution == "Ubuntu" and nvidia_driver_ubuntu_install_from_cuda_repo | default(false) | bool) or ansible_distribution == "Debian"
 
     - name: Check NVIDIA driver modprobe file
       ansible.builtin.stat:

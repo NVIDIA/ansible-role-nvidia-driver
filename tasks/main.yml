@@ -13,6 +13,10 @@
   include_tasks: install-ubuntu-cuda-repo.yml
   when: ansible_facts['distribution'] == 'Ubuntu' and nvidia_driver_ubuntu_install_from_cuda_repo | bool
 
+- name: debian install tasks (CUDA repo)
+  include_tasks: install-debian.yml
+  when: ansible_facts['distribution'] == 'Debian'
+
 - name: redhat family install tasks
   include_tasks: install-redhat.yml
   when: ansible_facts['os_family'] == 'RedHat'

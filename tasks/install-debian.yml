@@ -1,0 +1,114 @@
+---
+- name: Check the Debian release is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution_major_version'] in _debian_supported_versions
+    fail_msg: >-
+      Debian support covers Debian {{ _debian_supported_versions | join(', ') }}.
+      Found Debian {{ ansible_facts['distribution_version'] }}.
+
+- name: Add CUDA keyring
+  ansible.builtin.apt:
+    deb: "{{ nvidia_driver_debian_cuda_keyring_url }}"
+    state: present
+  environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_add_repos | bool
+
+- name: Update the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
+  environment: "{{ proxy_env | default({}) }}"
+
+# NVIDIA publishes only some branches for each Debian release: Debian 13 starts at 590.
+- name: Check the driver branch is available
+  ansible.builtin.command:
+    argv: [apt-cache, show, "nvidia-driver-pinning-{{ nvidia_driver_debian_branch }}"]
+  register: _debian_branch_available
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: nvidia_driver_package_state != 'absent'
+
+- name: Fail unless the driver branch is available
+  ansible.builtin.assert:
+    that: _debian_branch_available.rc == 0
+    fail_msg: >-
+      Driver branch {{ nvidia_driver_debian_branch }} is not published in
+      {{ nvidia_driver_debian_cuda_repo_baseurl }}. Set
+      nvidia_driver_debian_branch (or nvidia_driver_branch) to a branch
+      available for Debian {{ ansible_facts['distribution_major_version'] }}.
+  when: nvidia_driver_package_state != 'absent'
+
+- name: Ensure kmod is installed
+  ansible.builtin.apt:
+    name: kmod
+    state: present
+  environment: "{{ proxy_env | default({}) }}"
+
+- name: Blacklist nouveau
+  community.general.kernel_blacklist:
+    name: nouveau
+    state: present
+
+# DKMS needs the headers of the running kernel to build the NVIDIA module.
+- name: Install kernel headers for the running kernel
+  ansible.builtin.apt:
+    name: "linux-headers-{{ ansible_facts['kernel'] }}"
+    state: present
+  environment: "{{ proxy_env | default({}) }}"
+  when:
+    - nvidia_driver_debian_install_kernel_headers | bool
+    - nvidia_driver_package_state != 'absent'
+
+# nvidia-driver-pinning-<branch> makes APT prefer that branch for every
+# driver package, so the packages below need no version. Installing the
+# package of another branch replaces it.
+- name: Pin the driver branch
+  ansible.builtin.apt:
+    name: "nvidia-driver-pinning-{{ nvidia_driver_debian_branch }}"
+    state: present
+  register: _debian_pinning
+  environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_package_state != 'absent'
+
+# If nvidia_driver_debian_branch changed, state latest moves the installed
+# driver to it, else state present leaves an installed driver as it is.
+- name: Install driver packages
+  ansible.builtin.apt:
+    name: >-
+      {{ _debian_packages
+      | map('regex_replace', '$', '=' ~ nvidia_driver_package_version) | list
+      if nvidia_driver_package_version | default('', true)
+      else _debian_packages }}
+    state: >-
+      {{ 'latest' if (_debian_pinning is changed
+      and not nvidia_driver_package_version | default('', true))
+      else 'present' }}
+  register: _debian_install
+  environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_package_state != 'absent'
+
+- name: Remove driver packages
+  ansible.builtin.apt:
+    name:
+      - nvidia-driver-cuda
+      - nvidia-kernel-open-dkms
+      - nvidia-kernel-dkms
+      - "nvidia-driver-pinning-*"
+    state: absent
+    autoremove: true
+    purge: true
+  register: _debian_remove
+  environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_package_state == 'absent'
+
+- name: Set install_driver.changed var for Debian
+  ansible.builtin.debug:
+    msg: >-
+      Driver {{ 'removed' if nvidia_driver_package_state == 'absent' else 'installed' }}
+      for Debian
+  register: install_driver
+  changed_when: >-
+    _debian_install is changed
+    or _debian_remove is changed
