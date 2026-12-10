@@ -64,6 +64,29 @@ On Ubuntu, the driver branch is part of the package name. If
 branch. A version-only pin otherwise combines the new default package name with
 an incompatible older version.
 
+### Debian specific variables
+
+On Debian 12 and 13 the role installs the compute-only driver, without the desktop
+components, from the NVIDIA CUDA repository. It adds the CUDA keyring and installs
+`nvidia-driver-pinning-<branch>`, which holds all driver packages to the branch.
+
+NVIDIA publishes branches 545 to 620 for Debian 12 and 590 onwards for Debian 13, so on
+Debian 13 set `nvidia_driver_debian_branch` (or `nvidia_driver_branch`) to one of those:
+the role fails early otherwise. Branch 580 is the last one supporting Maxwell, Pascal
+and Volta GPUs, so these need Debian 12. They also do not support the open kernel
+modules, so you must set `nvidia_driver_debian_open_kernel_modules` to `false`.
+
+|                   Variable                    |                                    Default value                                    |                              Description                               |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `nvidia_driver_debian_branch`                 | `"{{ nvidia_driver_branch }}"`                                                      | Driver branch on Debian hosts                                          |
+| `nvidia_driver_debian_open_kernel_modules`    | `true`                                                                              | Install the open kernel modules; `false` installs the proprietary ones |
+| `nvidia_driver_debian_install_kernel_headers` | `true`                                                                              | Install the running kernel's headers, which DKMS builds against        |
+| `nvidia_driver_debian_cuda_repo_baseurl`      | `"https://developer.download.nvidia.com/compute/cuda/repos/{{ _debian_repo_dir }}"` | Base URL to use for CUDA repo                                          |
+
+On Debian, `nvidia_driver_package_version` is the full version of the driver package,
+such as `580.105.08-1`, and must start with `nvidia_driver_debian_branch`. Changing
+`nvidia_driver_debian_branch` moves an installed driver to the new branch.
+
 ### SUSE specific variables
 
 On SLES 16, SLES for NVIDIA 16.1 and openSUSE Leap 16 the role installs SUSE's
@@ -125,6 +148,8 @@ Currently exercised by Molecule's container CI:
 
 * Ubuntu 22.04 LTS
 * Ubuntu 24.04 LTS
+* Debian 12
+* Debian 13
 * Rocky Linux 8
 * Rocky Linux 9
 * openSUSE Leap 16.0
